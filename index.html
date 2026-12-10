@@ -119,6 +119,28 @@ const SPOTS = [
       '10/30 영상 기준이라 겨울엔 확률이 낮아요'
     ],
     video: ['메가퉁이 「인천 서프루어 클라쓰」', 'https://www.youtube.com/watch?v=-wJSS6gx4UE']
+  },
+  {
+    id: 'sinjindo', name: '태안 신진도항', short: '신진도', fish: '우럭·광어',
+    lat: 36.6772, lng: 126.1447, sea: [36.675, 126.115], approx: true, tideWant: '만조', search: '신진도항',
+    points: [
+      '근흥면 신진도, 태안 대표 선상낚시 출항지 (지도 핀은 섬 위치 기준, 대략 위치)',
+      '방파제·테트라포드에서 우럭·광어 루어 (아직 영상 분석 전, 일반 정보)',
+      '테트라포드는 미끄럼·추락 사고가 잦아요. 출입 통제 안내판이 있으면 들어가지 마세요',
+      '안흥외항 서방파제 앞바다는 수상레저 금지구역 (보트·제트스키 대상, 갯바위 낚시와는 별개)'
+    ],
+    video: ['유튜브에서 「신진도 루어」 검색', 'https://www.youtube.com/results?search_query=%EC%8B%A0%EC%A7%84%EB%8F%84+%EB%A3%A8%EC%96%B4']
+  },
+  {
+    id: 'mohang', name: '태안 모항항', short: '모항', fish: '우럭·광어',
+    lat: 36.7730, lng: 126.1385, sea: [36.775, 126.115], approx: true, tideWant: '만조', search: '모항항',
+    points: [
+      '소원면 모항리, 만리포 남쪽 작은 항구 (지도 핀은 마을 위치 기준, 대략 위치)',
+      '방파제에서 우럭·광어 루어 (아직 영상 분석 전, 일반 정보)',
+      '어선 출입이 잦은 항구라 선박 통행로·계류줄 쪽으로 던지지 마세요',
+      '야간·테트라포드 출입은 현장 안내판 확인'
+    ],
+    video: ['유튜브에서 「모항항 루어」 검색', 'https://www.youtube.com/results?search_query=%EB%AA%A8%ED%95%AD%ED%95%AD+%EB%A3%A8%EC%96%B4']
   }
 ];
 
@@ -193,9 +215,11 @@ function renderAll(days) {
 
   $('infoTitle').textContent = `포인트 정보 · ${cur.name}${cur.approx ? ' (대략 위치)' : ''}`;
   $('pts').innerHTML = cur.points.map(p => `<li>${p}</li>`).join('');
-  $('links').innerHTML = `<a href="${cur.video[1]}" target="_blank">📺 ${cur.video[0]}</a>
-    <a href="https://map.kakao.com/link/to/${encodeURIComponent(cur.name)},${cur.lat},${cur.lng}" target="_blank">🧭 카카오맵 길찾기</a>
-    <a href="https://map.kakao.com/link/map/${encodeURIComponent(cur.name)},${cur.lat},${cur.lng}" target="_blank">📍 카카오맵에서 보기</a>`;
+  const kakao = cur.search
+    ? `<a href="https://map.kakao.com/link/search/${encodeURIComponent(cur.search)}" target="_blank">🧭 카카오맵에서 「${cur.search}」 찾기</a>`
+    : `<a href="https://map.kakao.com/link/to/${encodeURIComponent(cur.name)},${cur.lat},${cur.lng}" target="_blank">🧭 카카오맵 길찾기</a>
+       <a href="https://map.kakao.com/link/map/${encodeURIComponent(cur.name)},${cur.lat},${cur.lng}" target="_blank">📍 카카오맵에서 보기</a>`;
+  $('links').innerHTML = `<a href="${cur.video[1]}" target="_blank">📺 ${cur.video[0]}</a>${kakao}`;
 }
 
 function tideSvg(d) {
