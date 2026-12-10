@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b2a3f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="출조판단">
+<title>서해 루어 출조 판단</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="calc.js"></script>
+<style>
+  :root{--bg:#0b2a3f;--card:#fff;--ink:#1d2733;--sub:#6b7785;--line:#e3e8ee;
+        --g4:#16a34a;--g3:#2f80ed;--g2:#f59e0b;--g1:#dc2626}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;background:#eef2f6;color:var(--ink)}
+  header{background:var(--bg);color:#fff;padding:14px 16px 12px;position:sticky;top:0;z-index:1000}
+  header h1{font-size:18px;margin:0}
+  header .upd{font-size:12px;opacity:.75;margin-top:2px}
+  .tabs{display:flex;gap:6px;margin-top:10px;overflow-x:auto}
+  .tab{flex:none;border:1px solid rgba(255,255,255,.35);background:transparent;color:#fff;border-radius:20px;padding:6px 12px;font-size:13px}
+  .tab.on{background:#fff;color:var(--bg);font-weight:700}
+  main{max-width:720px;margin:0 auto;padding:12px}
+  .card{background:var(--card);border-radius:14px;padding:14px;margin-bottom:12px;box-shadow:0 1px 3px rgba(0,0,0,.06)}
+  .hero{display:flex;gap:14px;align-items:center}
+  .ring{flex:none;width:88px;height:88px;border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff}
+  .ring b{font-size:30px;line-height:1}
+  .ring span{font-size:12px;margin-top:2px}
+  .g4{background:var(--g4)}.g3{background:var(--g3)}.g2{background:var(--g2)}.g1{background:var(--g1)}
+  .hero h2{margin:0 0 4px;font-size:17px}
+  .hero .meta{font-size:13px;color:var(--sub);line-height:1.55}
+  .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}
+  .cell{background:#f5f7fa;border-radius:10px;padding:8px}
+  .cell .k{font-size:11px;color:var(--sub)}
+  .cell .v{font-size:15px;font-weight:700;margin-top:2px}
+  .cell .s{font-size:11px;color:var(--sub)}
+  .days{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px}
+  .day{flex:none;width:78px;border:2px solid transparent;background:#f5f7fa;border-radius:12px;padding:8px 6px;text-align:center;cursor:pointer}
+  .day.on{border-color:var(--bg)}
+  .day .d{font-size:12px;color:var(--sub)}
+  .day .sc{display:inline-block;margin:4px 0;min-width:36px;padding:3px 0;border-radius:8px;color:#fff;font-weight:700;font-size:15px}
+  .day .m{font-size:11px}
+  h3{font-size:15px;margin:0 0 10px}
+  .tides{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+  .tchip{font-size:12px;padding:4px 8px;border-radius:8px;background:#eef4ff}
+  .tchip.low{background:#fff3e6}
+  .bars .row{display:flex;align-items:center;gap:8px;font-size:12px;margin:5px 0}
+  .bars .lab{width:34px;color:var(--sub)}
+  .bars .bar{flex:1;height:8px;background:#eef1f5;border-radius:4px;overflow:hidden}
+  .bars .fill{height:100%;background:var(--bg)}
+  .bars .note{width:130px;text-align:right;color:var(--sub)}
+  ul.pts{margin:0;padding-left:18px;font-size:13px;line-height:1.6}
+  .links{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+  .links a{font-size:13px;text-decoration:none;background:#f0f4f8;color:var(--ink);padding:7px 10px;border-radius:8px}
+  #map{height:280px;border-radius:12px}
+  .warn{font-size:12px;line-height:1.6;color:#6b4a12;background:#fff7e6;border:1px solid #f6d08b;border-radius:12px;padding:10px 12px}
+  .err{color:var(--g1);font-size:13px}
+  svg text{font-size:10px;fill:#6b7785}
+  footer{font-size:11px;color:var(--sub);text-align:center;padding:4px 12px 24px}
+</style>
+</head>
+<body>
+<header>
+  <h1>🎣 서해 루어 출조 판단</h1>
+  <div class="upd" id="upd">예보 불러오는 중…</div>
+  <div class="tabs" id="tabs"></div>
+</header>
+<main>
+  <section class="card" id="hero"></section>
+  <section class="card"><h3>7일 출조 점수</h3><div class="days" id="days"></div></section>
+  <section class="card"><h3 id="tideTitle">물때 그래프</h3><div id="tideChart"></div><div class="tides" id="tideChips"></div></section>
+  <section class="card"><h3>점수 근거</h3><div class="bars" id="bars"></div></section>
+  <section class="card"><h3 id="infoTitle">포인트 정보</h3><ul class="pts" id="pts"></ul><div class="links" id="links"></div></section>
+  <section class="card"><h3>포인트 지도</h3><div id="map"></div></section>
+  <div class="warn">
+    ⚠️ <b>참고용입니다.</b> 물때·파도·수온은 Open-Meteo 예측 모델 값이라 실제와 다를 수 있어요. 출조 전 <a href="https://www.khoa.go.kr/" target="_blank">국립해양조사원</a> 조석 예보로 한 번 더 확인하세요.<br>
+    · 물때 이름은 서해 7물때식(음력 1·16일 = 7물) 기준입니다.<br>
+    · 민어도처럼 <b>물 빠질 때만 건너가는 곳은 간조 시각과 철수 시각을 꼭 지키세요.</b><br>
+    · 낚시통제구역은 현장 안내판이 기준이에요(위반 시 과태료 최대 300만 원). 태안해경 041-950-2851.
+  </div>
+</main>
+<footer>데이터: Open-Meteo (날씨·해양 예보) · 지도: Esri / OpenStreetMap · 포인트 정보: 공개 유튜브 영상 요약</footer>
+
+<script>
+const SPOTS = [
+  {
+    id: 'mandae', name: '태안 만대', short: '만대', fish: '광어',
+    lat: 36.9668, lng: 126.3043, sea: [36.978, 126.300], approx: true, tideWant: '만조',
+    points: [
+      '만대항 주변 갯바위 (영상 속 지명 기준, 대략 위치)',
+      '12/2 수온 약 13℃에서 광어 2마리 (40cm 넘음, 40cm 후반)',
+      '중들물부터 만조 사이에 입질, 초날물에 끊김',
+      '25g 메탈지그로 탐색 → 지그헤드 + 빨간색 웜에 입질',
+      '천천히 감으면 따라와서 무는 패턴, 앞쪽 조류가 셈'
+    ],
+    video: ['박광어 「태안 광어 아직 나옵니다」', 'https://www.youtube.com/watch?v=sHM2SRvdNds']
+  },
+  {
+    id: 'mineodo', name: '태안 민어도', short: '민어도', fish: '농어·우럭',
+    lat: 36.9119, lng: 126.2502, sea: [36.9119, 126.2502], approx: false, tideWant: '간조',
+    points: [
+      '물 빠지면 길이 열려 건너가는 고립 포인트 (원북면 방갈리)',
+      '11/29 점농어 1, 우럭 1',
+      '간조 1시간 뒤까지만 하고 철수, 주말엔 10명 넘게 몰림',
+      '미노우 → 섀도우 웜, 쇼크리더는 FG노트',
+      '바람이 잦아드는 시간에 맞춰 진입'
+    ],
+    video: ['우러기우스 「26년 낚시 시즌을 마무리해보자」', 'https://www.youtube.com/watch?v=yHFDaItNejE']
+  },
+  {
+    id: 'hanagae', name: '인천 하나개', short: '하나개', fish: '광어 서프',
+    lat: 37.38519, lng: 126.41237, sea: [37.380, 126.400], approx: false, tideWant: '간조',
+    points: [
+      '무의도 하나개해수욕장, 밑걸림 적은 모래 해변',
+      '사리 앞뒤로 간조 2~2.5시간 전에 시작, 물골에 갇힌 광어 공략',
+      '멀리 던지는 게 핵심: 메탈 17~30g, 지그헤드 15~30g, 무거운 다운샷',
+      '현장 조언: 수심 대비 20g 정도가 적당',
+      '10/30 영상 기준이라 겨울엔 확률이 낮아요'
+    ],
+    video: ['메가퉁이 「인천 서프루어 클라쓰」', 'https://www.youtube.com/watch?v=-wJSS6gx4UE']
+  }
+];
+
+const C = window.FishCalc;
+const $ = id => document.getElementById(id);
+const WEEK = ['일', '월', '화', '수', '목', '금', '토'];
+const cache = {};
+let cur = SPOTS[0], curDay = 0, map, markers = {};
+
+function md(date) { const d = new Date(date + 'T00:00:00+09:00'); return `${d.getMonth() + 1}/${d.getDate()}(${WEEK[d.getDay()]})`; }
+const f1 = v => v == null ? '-' : v.toFixed(1);
+
+async function load(spot) {
+  if (cache[spot.id]) return cache[spot.id];
+  const [lat, lng] = [spot.lat, spot.lng];
+  const wxUrl = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lng}&hourly=wind_speed_10m,wind_gusts_10m,wind_direction_10m,temperature_2m,precipitation_probability&daily=sunrise,sunset&wind_speed_unit=ms&timezone=Asia%2FSeoul&forecast_days=7`;
+  const mUrl = `https://marine-api.open-meteo.com/v1/marine?latitude=${spot.sea[0]}&longitude=${spot.sea[1]}&hourly=sea_level_height_msl,wave_height,sea_surface_temperature&timezone=Asia%2FSeoul&forecast_days=8&past_days=1`;
+  const [wx, mr] = await Promise.all([fetch(wxUrl).then(r => r.json()), fetch(mUrl).then(r => r.json()).catch(() => null)]);
+  if (!wx.daily) throw new Error('날씨 예보를 받지 못했어요');
+  const days = C.summarize(wx, mr && mr.hourly ? mr : null, spot);
+  return (cache[spot.id] = days);
+}
+
+function renderTabs() {
+  $('tabs').innerHTML = '';
+  SPOTS.forEach(s => {
+    const b = document.createElement('button');
+    b.className = 'tab' + (s === cur ? ' on' : '');
+    b.textContent = s.short;
+    b.onclick = () => select(s);
+    $('tabs').appendChild(b);
+  });
+}
+
+function renderAll(days) {
+  const d = days[curDay];
+  const sc = d.score;
+  const hi = d.extremes.filter(e => e.type === '만조').map(e => C.fmtHM(e.t)).join(', ') || '-';
+  const lo = d.extremes.filter(e => e.type === '간조').map(e => C.fmtHM(e.t)).join(', ') || '-';
+  $('hero').innerHTML = `
+    <div class="hero">
+      <div class="ring ${sc.cls}"><b>${sc.total}</b><span>${sc.grade}</span></div>
+      <div>
+        <h2>${cur.name} · ${md(d.date)}</h2>
+        <div class="meta">음력 ${d.lunar}일 · <b>${d.mul.name}</b> (${d.mul.kind})<br>
+        일출 ${C.fmtHM(d.sunrise)} · 일몰 ${C.fmtHM(d.sunset)}<br>대상어: ${cur.fish}</div>
+      </div>
+    </div>
+    <div class="grid">
+      <div class="cell"><div class="k">바람(낮 최대)</div><div class="v">${f1(d.windMax)}m/s</div><div class="s">${d.windDir || ''} · 돌풍 ${f1(d.gustMax)}</div></div>
+      <div class="cell"><div class="k">파고(낮 최대)</div><div class="v">${f1(d.waveMax)}m</div><div class="s">&nbsp;</div></div>
+      <div class="cell"><div class="k">수온</div><div class="v">${f1(d.sst)}℃</div><div class="s">&nbsp;</div></div>
+      <div class="cell"><div class="k">기온</div><div class="v">${d.tMin == null ? '-' : d.tMin.toFixed(0)}~${d.tMax == null ? '-' : d.tMax.toFixed(0)}℃</div><div class="s">&nbsp;</div></div>
+      <div class="cell"><div class="k">강수확률</div><div class="v">${d.rainProb == null ? '-' : d.rainProb + '%'}</div><div class="s">&nbsp;</div></div>
+      <div class="cell"><div class="k">만조 / 간조</div><div class="v" style="font-size:12px">▲${hi}<br>▼${lo}</div></div>
+    </div>`;
+
+  $('days').innerHTML = '';
+  days.forEach((x, i) => {
+    const el = document.createElement('div');
+    el.className = 'day' + (i === curDay ? ' on' : '');
+    el.innerHTML = `<div class="d">${i === 0 ? '오늘' : md(x.date)}</div><div class="sc ${x.score.cls}">${x.score.total}</div><div class="m">${x.mul.name}</div><div class="m" style="color:#6b7785">${f1(x.windMax)}m/s</div>`;
+    el.onclick = () => { curDay = i; renderAll(days); };
+    $('days').appendChild(el);
+  });
+
+  $('tideTitle').textContent = `물때 그래프 · ${md(d.date)} (낮 시간 음영, 노리는 물: ${cur.tideWant})`;
+  $('tideChart').innerHTML = tideSvg(d);
+  $('tideChips').innerHTML = d.extremes.map(e => `<span class="tchip ${e.type === '간조' ? 'low' : ''}">${e.type === '만조' ? '▲' : '▼'} ${e.type} ${C.fmtHM(e.t)} (${e.h.toFixed(1)}m)</span>`).join('') || '<span class="err">물때 자료가 없어요</span>';
+
+  $('bars').innerHTML = sc.parts.map(p => `<div class="row"><span class="lab">${p.label}</span><span class="bar"><span class="fill" style="display:block;width:${p.pts / p.max * 100}%"></span></span><span class="note">${p.pts}/${p.max} · ${p.note}</span></div>`).join('');
+
+  $('infoTitle').textContent = `포인트 정보 · ${cur.name}${cur.approx ? ' (대략 위치)' : ''}`;
+  $('pts').innerHTML = cur.points.map(p => `<li>${p}</li>`).join('');
+  $('links').innerHTML = `<a href="${cur.video[1]}" target="_blank">📺 ${cur.video[0]}</a>
+    <a href="https://map.kakao.com/link/to/${encodeURIComponent(cur.name)},${cur.lat},${cur.lng}" target="_blank">🧭 카카오맵 길찾기</a>
+    <a href="https://map.kakao.com/link/map/${encodeURIComponent(cur.name)},${cur.lat},${cur.lng}" target="_blank">📍 카카오맵에서 보기</a>`;
+}
+
+function tideSvg(d) {
+  const pts = d.tide.filter(p => p.h != null);
+  if (pts.length < 2) return '<div class="err">물때 그래프 자료가 없어요</div>';
+  const W = 680, H = 170, L = 30, R = 8, T = 10, B = 22;
+  const t0 = Date.parse(d.date + 'T00:00:00+09:00'), t1 = t0 + 86400000;
+  const hs = pts.map(p => p.h), mn = Math.min(...hs) - 0.3, mx = Math.max(...hs) + 0.3;
+  const x = t => L + (t - t0) / (t1 - t0) * (W - L - R);
+  const y = h => T + (mx - h) / (mx - mn) * (H - T - B);
+  let s = `<svg viewBox="0 0 ${W} ${H}" width="100%" preserveAspectRatio="none" style="display:block">`;
+  s += `<rect x="${x(d.sunrise)}" y="${T}" width="${x(d.sunset) - x(d.sunrise)}" height="${H - T - B}" fill="#fff6d6"/>`;
+  for (let h = 0; h <= 24; h += 3) { const xx = x(t0 + h * 3600000); s += `<line x1="${xx}" x2="${xx}" y1="${T}" y2="${H - B}" stroke="#eef1f5"/><text x="${xx}" y="${H - 6}" text-anchor="middle">${h}시</text>`; }
+  [Math.ceil(mn), 0, Math.floor(mx)].forEach(v => { s += `<text x="2" y="${y(v) + 3}">${v}m</text>`; });
+  s += `<path d="${pts.map((p, i) => (i ? 'L' : 'M') + x(p.t).toFixed(1) + ' ' + y(p.h).toFixed(1)).join(' ')}" fill="none" stroke="#2f80ed" stroke-width="2.5"/>`;
+  d.extremes.forEach(e => { s += `<circle cx="${x(e.t)}" cy="${y(e.h)}" r="4" fill="${e.type === '만조' ? '#2f80ed' : '#f59e0b'}"/><text x="${x(e.t)}" y="${y(e.h) + (e.type === '만조' ? -7 : 14)}" text-anchor="middle" style="fill:#1d2733;font-weight:700">${C.fmtHM(e.t)}</text>`; });
+  const now = Date.now(); if (now > t0 && now < t1) s += `<line x1="${x(now)}" x2="${x(now)}" y1="${T}" y2="${H - B}" stroke="#dc2626" stroke-dasharray="3 3"/>`;
+  return s + '</svg>';
+}
+
+function initMap() {
+  map = L.map('map', { scrollWheelZoom: false });
+  const sat = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 18, attribution: '© Esri' }).addTo(map);
+  const street = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' });
+  L.control.layers({ '위성': sat, '일반': street }).addTo(map);
+  SPOTS.forEach(s => { markers[s.id] = L.marker([s.lat, s.lng]).addTo(map).bindPopup(s.name).on('click', () => select(s)); });
+  map.fitBounds(L.latLngBounds(SPOTS.map(s => [s.lat, s.lng])).pad(0.2));
+}
+
+async function select(spot) {
+  cur = spot; curDay = 0; renderTabs();
+  localStorage.setItem('spot', spot.id);
+  $('hero').innerHTML = '<div class="meta">예보 불러오는 중…</div>';
+  try {
+    const days = await load(spot);
+    renderAll(days);
+    $('upd').textContent = `예보 기준: ${new Date().toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })} · 열 때마다 최신 예보`;
+    if (map) { map.setView([spot.lat, spot.lng], 12); markers[spot.id].openPopup(); }
+  } catch (e) {
+    $('hero').innerHTML = `<div class="err">예보를 불러오지 못했어요. 잠시 후 새로고침 해주세요. (${e.message})</div>`;
+  }
+}
+
+initMap();
+select(SPOTS.find(s => s.id === localStorage.getItem('spot')) || SPOTS[0]);
+</script>
+</body>
+</html>
